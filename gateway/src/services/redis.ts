@@ -11,7 +11,10 @@ export function getRedis(): Redis {
   return _redis
 }
 
-/** Add a JWT ID to the blacklist with TTL seconds. */
+/**
+ * Add a JWT ID to the blacklist with TTL seconds.
+ * Intentionally throws if Redis is unavailable — logout/blacklist operations must be durable.
+ */
 export async function addToBlacklist(jti: string, ttlSeconds: number): Promise<void> {
   await getRedis().set(`blacklist:${jti}`, '1', 'EX', ttlSeconds)
 }

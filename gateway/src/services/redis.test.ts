@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'bun:test'
 
+if (process.env.TEST_REDIS_URL) {
+  process.env.REDIS_URL = process.env.TEST_REDIS_URL
+}
+
 const skip = !process.env.TEST_REDIS_URL
 
 describe('redis service', () => {
