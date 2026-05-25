@@ -8,6 +8,14 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Authorization,Content-Type',
 }
 
+function withCors(res: Response): Response {
+  return new Response(res.body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: { ...Object.fromEntries(res.headers.entries()), ...CORS_HEADERS },
+  })
+}
+
 async function router(req: Request): Promise<Response> {
   const url = new URL(req.url)
   const method = req.method
@@ -41,10 +49,7 @@ async function router(req: Request): Promise<Response> {
   }
 
   // Attach CORS headers to all responses
-  for (const [k, v] of Object.entries(CORS_HEADERS)) {
-    res.headers.set(k, v)
-  }
-  return res
+  return withCors(res)
 }
 
 console.log(`Gateway listening on :${PORT}`)
