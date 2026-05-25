@@ -1,10 +1,11 @@
 /**
  * Authentication middleware
  *
- * 本地桌面应用场景下，使用 Anthropic API Key 做简单鉴权。
- * 验证请求头中的 Authorization: Bearer <key> 与 .env 中的 ANTHROPIC_API_KEY 是否匹配。
+ * Dual-mode auth: accepts either a company JWT (enterprise mode, JWT_SECRET must be set)
+ * or the legacy ANTHROPIC_API_KEY (local dev / direct mode).
  */
 
+import { jwtVerify } from 'jose'
 import { H5AccessService } from '../services/h5AccessService.js'
 
 type AuthResult = { valid: boolean; error?: string }
@@ -23,22 +24,37 @@ function parseBearerToken(authHeader: string | null): AuthResult & { token?: str
   return { valid: true, token }
 }
 
-export function validateAuth(req: Request): AuthResult {
+function getJwtSecret(): Uint8Array | null {
+  const s = process.env.JWT_SECRET
+  if (!s || s.length < 32) return null
+  return new TextEncoder().encode(s)
+}
+
+async function validateCompanyJWT(token: string): Promise<boolean> {
+  const secret = getJwtSecret()
+  if (!secret) return false
+  try {
+    await jwtVerify(token, secret, { issuer: 'cc-haha-gateway' })
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function validateAuth(req: Request): Promise<AuthResult> {
   const parsedAuth = parseBearerToken(req.headers.get('Authorization'))
   if (!parsedAuth.valid || !parsedAuth.token) {
     return parsedAuth
   }
 
+  // 1. Exact API key match (local dev / legacy mode)
   const apiKey = process.env.ANTHROPIC_API_KEY
-  if (!apiKey) {
-    return { valid: false, error: 'Server ANTHROPIC_API_KEY not configured' }
-  }
+  if (apiKey && parsedAuth.token === apiKey) return { valid: true }
 
-  if (parsedAuth.token !== apiKey) {
-    return { valid: false, error: 'Invalid API key' }
-  }
+  // 2. Company JWT (enterprise mode)
+  if (await validateCompanyJWT(parsedAuth.token)) return { valid: true }
 
-  return { valid: true }
+  return { valid: false, error: 'Invalid token' }
 }
 
 /**
@@ -48,7 +64,7 @@ export async function validateRequestAuth(
   req: Request,
   tokenOverride?: string | null,
 ): Promise<AuthResult> {
-  const anthropicAuth = validateAuth(req)
+  const anthropicAuth = await validateAuth(req)
   if (anthropicAuth.valid) {
     return anthropicAuth
   }
