@@ -21,6 +21,12 @@ else
   ENV_FILE_FLAG=""
 fi
 
+# Enterprise mode: gateway injects a short-lived API key via CC_HAHA_API_KEY.
+# Forward it as ANTHROPIC_API_KEY so the cc-haha server can use it.
+if [[ -n "${CC_HAHA_API_KEY:-}" ]]; then
+  export ANTHROPIC_API_KEY="${CC_HAHA_API_KEY}"
+fi
+
 # Force recovery CLI (simple readline REPL, no Ink TUI)
 if [[ "${CLAUDE_CODE_FORCE_RECOVERY_CLI:-0}" == "1" ]]; then
   exec bun $ENV_FILE_FLAG ./src/localRecoveryCli.ts "$@"
