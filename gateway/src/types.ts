@@ -18,6 +18,7 @@ export type JWTPayload = {
   quota_plan: string | null
   iss: string      // issuer — always 'cc-haha-gateway'
   jti: string      // JWT ID — required for blacklist-based logout
+  type: 'access' | 'refresh'  // discriminator — prevents access tokens being used for refresh
   // standard claims: exp, iat, jti (jti required for blacklist logout)
 }
 

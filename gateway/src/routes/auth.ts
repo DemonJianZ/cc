@@ -2,6 +2,7 @@ import { buildAuthUrl, exchangeCode, getUserInfo } from '../services/feishu'
 import { signJWT, verifyJWT } from '../services/jwt'
 import { addToBlacklist } from '../services/redis'
 import { findOrCreateUser } from '../services/db'
+import { decodeJwt } from 'jose'
 
 // In-memory nonce store (Phase 1). Phase 2 moves to Redis.
 const pendingStates = new Map<string, number>()
@@ -30,7 +31,7 @@ export async function handleFeishuCallback(req: Request): Promise<Response> {
   if (!stateTs || Date.now() - stateTs > STATE_TTL_MS) {
     return Response.json({ error: 'Invalid or expired state' }, { status: 400 })
   }
-  pendingStates.delete(state)
+  // NOTE: Don't delete state yet — keep it for error recovery
 
   try {
     const accessToken = await exchangeCode(code)
@@ -43,6 +44,7 @@ export async function handleFeishuCallback(req: Request): Promise<Response> {
     })
 
     if (user.status === 'suspended') {
+      pendingStates.delete(state)  // Clean up on definitive rejection
       return Response.json({ error: 'Account suspended. Contact IT.' }, { status: 403 })
     }
 
@@ -59,14 +61,16 @@ export async function handleFeishuCallback(req: Request): Promise<Response> {
       { isRefresh: true }
     )
 
-    // Store tokens for desktop polling pickup
+    // Store tokens, THEN consume the state nonce
     pendingTokens.set(state, { token: jwt, refresh: refreshToken, ts: Date.now() })
+    pendingStates.delete(state)
 
     // Show success page — user returns to desktop app
-    const baseUrl = process.env.GATEWAY_BASE_URL ?? 'http://localhost:8080'
+    const baseUrl = (process.env.GATEWAY_BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '')
     return Response.redirect(`${baseUrl}/auth/success`, 302)
   } catch (err) {
     console.error('Feishu callback error:', err)
+    // Leave state in pendingStates so user can retry
     return Response.json({ error: 'Authentication failed' }, { status: 500 })
   }
 }
@@ -92,7 +96,9 @@ export async function handleRefresh(req: Request): Promise<Response> {
   if (!refreshToken) return Response.json({ error: 'Missing token' }, { status: 401 })
 
   const payload = await verifyJWT(refreshToken)
-  if (!payload) return Response.json({ error: 'Invalid or expired refresh token' }, { status: 401 })
+  if (!payload || payload.type !== 'refresh') {
+    return Response.json({ error: 'Invalid or expired refresh token' }, { status: 401 })
+  }
 
   const newToken = await signJWT({
     sub: payload.sub,
@@ -111,8 +117,27 @@ export async function handleLogout(req: Request): Promise<Response> {
 
   const payload = await verifyJWT(token)
   if (payload) {
-    // Blacklist until original expiry (8h max)
-    await addToBlacklist(payload.jti, 8 * 60 * 60)
+    // Use token's remaining lifetime as blacklist TTL (covers both 8h access and 7d refresh)
+    const decoded = decodeJwt(token)
+    const remainingTtl = decoded.exp
+      ? Math.max(1, decoded.exp - Math.floor(Date.now() / 1000))
+      : 7 * 24 * 60 * 60  // fallback: 7 days
+    try {
+      await addToBlacklist(payload.jti, remainingTtl)
+    } catch (err) {
+      console.error('Failed to blacklist token (Redis unavailable):', err)
+    }
   }
   return Response.json({ ok: true })
 }
+
+// Sweep stale entries from in-memory Maps every 5 minutes to prevent unbounded growth
+setInterval(() => {
+  const now = Date.now()
+  for (const [state, ts] of pendingStates) {
+    if (now - ts > STATE_TTL_MS) pendingStates.delete(state)
+  }
+  for (const [state, entry] of pendingTokens) {
+    if (now - entry.ts > TOKEN_TTL_MS) pendingTokens.delete(state)
+  }
+}, 5 * 60 * 1000).unref()  // .unref() so this doesn't prevent process exit
