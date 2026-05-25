@@ -34,7 +34,7 @@ async function validateCompanyJWT(token: string): Promise<boolean> {
   const secret = getJwtSecret()
   if (!secret) return false
   try {
-    await jwtVerify(token, secret, { issuer: 'cc-haha-gateway' })
+    await jwtVerify(token, secret, { issuer: 'cc-haha-gateway', algorithms: ['HS256'] })
     return true
   } catch {
     return false

@@ -68,6 +68,31 @@ describe('validateAuth — company JWT path', () => {
     expect(result.valid).toBe(false)
   })
 
+  it('rejects JWT when JWT_SECRET is not set', async () => {
+    const originalSecret = process.env.JWT_SECRET
+    delete process.env.JWT_SECRET
+    try {
+      const secret = new TextEncoder().encode('test-secret-32-chars-long-xxxxxxxxxxx')
+      const token = await new SignJWT({ sub: 'user-1', type: 'access' })
+        .setProtectedHeader({ alg: 'HS256' })
+        .setIssuer('cc-haha-gateway')
+        .setExpirationTime('8h')
+        .sign(secret)
+
+      // Re-import to get a fresh module instance with the modified env
+      // Since bun:test caches modules, we test via the exported function directly
+      // The function reads process.env.JWT_SECRET at call time, not at import time
+      const { validateAuth } = await import('./auth.js')
+      const req = new Request('http://localhost', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      const result = await validateAuth(req)
+      expect(result.valid).toBe(false)
+    } finally {
+      process.env.JWT_SECRET = originalSecret
+    }
+  })
+
   it('rejects an expired JWT', async () => {
     const secret = new TextEncoder().encode('test-secret-32-chars-long-xxxxxxxxxxx')
     const token = await new SignJWT({ sub: 'user-1', type: 'access' })
