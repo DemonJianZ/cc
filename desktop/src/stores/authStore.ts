@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { gatewayAuthApi } from '../api/gatewayAuth'
+import { gatewayAuthApi, GatewayError } from '../api/gatewayAuth'
 import { setAuthToken } from '../api/client'
 
 // Phase 1: localStorage. TODO(Phase 2): migrate to OS keychain via tauri-plugin-stronghold.
@@ -38,6 +38,7 @@ type AuthState = {
 
 export const useAuthStore = create<AuthState>((set, get) => {
   let pollTimer: ReturnType<typeof setTimeout> | null = null
+  let pollGeneration = 0  // Bug 2: generation counter to detect stale poll callbacks
 
   return {
     accessToken: null,
@@ -70,10 +71,14 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
     startPolling(pollStateKey) {
       if (pollTimer) clearTimeout(pollTimer)
+      // Bug 2: capture the generation for this polling session before scheduling
+      const generation = ++pollGeneration
       set({ pollState: pollStateKey, isLoading: true })
 
       const schedulePoll = () => {
         pollTimer = setTimeout(async () => {
+          // Bug 2: if a newer startPolling was called, this callback is stale — bail out
+          if (pollGeneration !== generation) return
           const currentPollState = get().pollState
           if (!currentPollState) return  // stopPolling was called
 
@@ -84,8 +89,14 @@ export const useAuthStore = create<AuthState>((set, get) => {
               get().stopPolling()
               return
             }
-          } catch {
-            // Network error — retry
+          } catch (err) {
+            // Bug 1: distinguish terminal 4xx errors (won't resolve on retry) from transient errors
+            if (err instanceof GatewayError && err.status >= 400 && err.status < 500) {
+              get().stopPolling()
+              set({ error: err.message })
+              return
+            }
+            // Transient network error — fall through to retry
           }
           if (get().pollState) schedulePoll()
         }, POLL_INTERVAL_MS)
@@ -117,6 +128,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
     },
 
     async logout() {
+      // Bug 3: stop any active poll before proceeding — prevents post-logout re-authentication
+      get().stopPolling()
       const { accessToken } = get()
       set({ isLoading: true })
       try {

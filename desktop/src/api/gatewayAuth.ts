@@ -1,6 +1,13 @@
 // Calls to the Auth Gateway (port 8080), NOT the cc-haha server (port 3456).
 // The gateway URL is configured via VITE_GATEWAY_URL env var; defaults to localhost:8080.
 
+export class GatewayError extends Error {
+  constructor(public status: number, message: string) {
+    super(message)
+    this.name = 'GatewayError'
+  }
+}
+
 const GATEWAY_URL =
   typeof import.meta !== 'undefined' &&
   typeof import.meta.env?.VITE_GATEWAY_URL === 'string' &&
@@ -18,7 +25,7 @@ async function gatewayRequest<T>(
   const res = await fetch(`${GATEWAY_URL}${path}`, { method, headers })
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new Error((body as { error?: string }).error ?? `Gateway error ${res.status}`)
+    throw new GatewayError(res.status, (body as { error?: string }).error ?? `Gateway error ${res.status}`)
   }
   return res.json() as Promise<T>
 }
