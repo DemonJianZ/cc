@@ -3,12 +3,18 @@ import { gatewayAuthApi, getGatewayUrl } from '../../api/gatewayAuth'
 import { useAuthStore } from '../../stores/authStore'
 
 async function openUrl(url: string): Promise<void> {
+  let tauriAvailable = false
   try {
     const { open } = await import('@tauri-apps/plugin-shell')
+    tauriAvailable = true
     await open(url)
-  } catch {
-    window.open(url, '_blank')
+    return
+  } catch (err) {
+    if (tauriAvailable) throw err  // Tauri present but OS-level open failed — propagate
+    // Tauri module not installed (browser dev mode) — fall through to window.open
   }
+  const w = window.open(url, '_blank')
+  if (!w) throw new Error('无法打开浏览器，请检查是否有弹窗拦截')
 }
 
 export function LoginView() {
