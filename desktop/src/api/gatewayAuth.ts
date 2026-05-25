@@ -5,6 +5,7 @@ export class GatewayError extends Error {
   constructor(public status: number, message: string) {
     super(message)
     this.name = 'GatewayError'
+    Object.setPrototypeOf(this, new.target.prototype)
   }
 }
 

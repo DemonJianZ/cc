@@ -84,6 +84,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
           try {
             const res = await gatewayAuthApi.pollToken(currentPollState)
+            if (pollGeneration !== generation) return  // stale callback: stop/restart occurred during fetch
             if (res.token && res.refresh) {
               get().setTokens(res.token, res.refresh)
               get().stopPolling()
@@ -106,6 +107,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     },
 
     stopPolling() {
+      pollGeneration++
       if (pollTimer) {
         clearTimeout(pollTimer)
         pollTimer = null
