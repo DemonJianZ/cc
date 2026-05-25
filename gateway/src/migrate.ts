@@ -18,12 +18,15 @@ async function migrate() {
     const applied = await db`SELECT 1 FROM _migrations WHERE name = ${file}`
     if (applied.length > 0) continue
     const sql = await readFile(path.join(dir, file), 'utf-8')
-    await db.unsafe(sql)
-    await db`INSERT INTO _migrations (name) VALUES (${file})`
+    await db.begin(async (tx) => {
+      await tx.unsafe(sql)
+      await tx`INSERT INTO _migrations (name) VALUES (${file})`
+    })
     console.log(`Applied: ${file}`)
   }
 
   console.log('Migrations complete')
+  await db.end()
   process.exit(0)
 }
 

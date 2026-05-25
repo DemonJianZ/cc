@@ -18,24 +18,14 @@ export async function findOrCreateUser(params: {
   department: string
 }): Promise<import('../types').User> {
   const db = getDb()
-  const existing = await db<import('../types').User[]>`
-    SELECT * FROM users WHERE feishu_user_id = ${params.feishu_user_id}
-  `
-  if (existing.length > 0) {
-    // Update name/dept in case they changed in Feishu
-    const updated = await db<import('../types').User[]>`
-      UPDATE users
-      SET name = ${params.name}, email = ${params.email}, department = ${params.department}
-      WHERE feishu_user_id = ${params.feishu_user_id}
-      RETURNING *
-    `
-    return updated[0]
-  }
-
-  const created = await db<import('../types').User[]>`
+  const result = await db<import('../types').User[]>`
     INSERT INTO users (feishu_user_id, name, email, department)
     VALUES (${params.feishu_user_id}, ${params.name}, ${params.email}, ${params.department})
+    ON CONFLICT (feishu_user_id) DO UPDATE SET
+      name       = EXCLUDED.name,
+      email      = EXCLUDED.email,
+      department = EXCLUDED.department
     RETURNING *
   `
-  return created[0]
+  return result[0]
 }
