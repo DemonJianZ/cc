@@ -16,7 +16,14 @@ export type JWTPayload = {
   dept: string
   role: 'user' | 'admin'
   quota_plan: string | null
-  // standard claims: exp, iat
+  iss: string      // issuer — always 'cc-haha-gateway'
+  jti: string      // JWT ID — required for blacklist-based logout
+  // standard claims: exp, iat, jti (jti required for blacklist logout)
 }
 
 export type AuthedRequest = Request & { user: JWTPayload }
+
+/** Type guard to check if a Request has been authenticated (has user attached). */
+export function isAuthedRequest(req: Request): req is AuthedRequest {
+  return 'user' in req && req.user !== undefined
+}
