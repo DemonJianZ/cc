@@ -126,6 +126,10 @@ export async function handleLogout(req: Request): Promise<Response> {
       await addToBlacklist(payload.jti, remainingTtl)
     } catch (err) {
       console.error('Failed to blacklist token (Redis unavailable):', err)
+      return Response.json(
+        { error: 'Logout failed: token blacklist unavailable. Please try again.' },
+        { status: 503 }
+      )
     }
   }
   return Response.json({ ok: true })

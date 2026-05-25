@@ -138,7 +138,14 @@ export const useAuthStore = create<AuthState>((set, get) => {
         if (accessToken) {
           await gatewayAuthApi.logout(accessToken)
         }
-      } catch { /* swallow — server-side blacklist is best-effort on logout */ }
+      } catch (err) {
+        // Server-side blacklisting failed (Redis unavailable). Clear local tokens anyway
+        // but surface the error so the user knows the server-side revocation failed.
+        const msg = err instanceof Error ? err.message : 'Logout partially failed'
+        get().clearTokens()
+        set({ isLoading: false, error: msg })
+        return
+      }
       get().clearTokens()
       set({ isLoading: false })
     },
