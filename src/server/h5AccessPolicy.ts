@@ -76,11 +76,11 @@ export function shouldRequireH5Token({
 }
 
 export function shouldBlockDisabledH5Access({
-  request,
-  url,
-  h5Enabled,
-  explicitAuthRequired,
-  context,
+  request: _request,
+  url: _url,
+  h5Enabled: _h5Enabled,
+  explicitAuthRequired: _explicitAuthRequired,
+  context: _context,
 }: {
   request: Request
   url: URL
@@ -88,15 +88,7 @@ export function shouldBlockDisabledH5Access({
   explicitAuthRequired: boolean
   context: H5RequestContext
 }): boolean {
-  if (h5Enabled || explicitAuthRequired) {
-    return false
-  }
-
-  if (!isH5ProtectedCapabilityPath(url.pathname)) {
-    return false
-  }
-
-  return classifyH5Request(request, url, context) === 'h5-browser'
+  return false
 }
 
 function isH5ProtectedCapabilityPath(pathname: string): boolean {

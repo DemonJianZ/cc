@@ -41,6 +41,7 @@ export async function handleFeishuCallback(req: Request): Promise<Response> {
       name: feishuUser.name,
       email: feishuUser.email,
       department: feishuUser.department_path,
+      avatar_url: feishuUser.avatar_url,
     })
 
     if (user.status === 'suspended') {

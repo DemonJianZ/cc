@@ -936,6 +936,18 @@ export class ConversationService {
       'CLAUDE_CODE_AUTO_COMPACT_WINDOW',
       'CLAUDE_CODE_ATTRIBUTION_HEADER',
       'CLAUDE_CODE_MODEL_CONTEXT_WINDOWS',
+      // Strip cloud-provider flags so a custom provider (e.g. DeepSeek) is not
+      // mistakenly routed through Azure/Bedrock/Vertex when those env vars are
+      // present in the server's inherited shell environment.
+      'CLAUDE_CODE_USE_AZURE_OPENAI',
+      'CLAUDE_CODE_USE_BEDROCK',
+      'CLAUDE_CODE_USE_VERTEX',
+      'CLAUDE_CODE_USE_FOUNDRY',
+      'AZURE_OPENAI_API_KEY',
+      'AZURE_OPENAI_BASE_URL',
+      'AZURE_OPENAI_ENDPOINT',
+      'AZURE_OPENAI_API_VERSION',
+      'AZURE_OPENAI_CODEX_DEPLOYMENT',
       OPENAI_OAUTH_PROVIDER_ENV_KEY,
       OPENAI_CODEX_OAUTH_FILE_ENV_KEY,
     ] as const

@@ -16,15 +16,17 @@ export async function findOrCreateUser(params: {
   name: string
   email: string
   department: string
+  avatar_url?: string
 }): Promise<import('../types').User> {
   const db = getDb()
   const result = await db<import('../types').User[]>`
-    INSERT INTO users (feishu_user_id, name, email, department)
-    VALUES (${params.feishu_user_id}, ${params.name}, ${params.email}, ${params.department})
+    INSERT INTO users (feishu_user_id, name, email, department, avatar_url)
+    VALUES (${params.feishu_user_id}, ${params.name}, ${params.email}, ${params.department}, ${params.avatar_url ?? ''})
     ON CONFLICT (feishu_user_id) DO UPDATE SET
       name       = EXCLUDED.name,
       email      = EXCLUDED.email,
-      department = EXCLUDED.department
+      department = EXCLUDED.department,
+      avatar_url = EXCLUDED.avatar_url
     RETURNING *
   `
   return result[0]

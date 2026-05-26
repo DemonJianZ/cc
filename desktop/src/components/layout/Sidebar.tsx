@@ -10,6 +10,7 @@ import { useTabStore, SETTINGS_TAB_ID, SCHEDULED_TAB_ID } from '../../stores/tab
 import { useChatStore } from '../../stores/chatStore'
 import { useOpenTargetStore } from '../../stores/openTargetStore'
 import { desktopUiPreferencesApi, type SidebarProjectPreferences } from '../../api/desktopUiPreferences'
+import { UserInfoPanel } from './UserInfoPanel'
 
 const isTauri = typeof window !== 'undefined' && ('__TAURI_INTERNALS__' in window || '__TAURI__' in window)
 const isWindows = typeof navigator !== 'undefined' && /Win/.test(navigator.platform)
@@ -1066,8 +1067,9 @@ export function Sidebar({ isMobile = false, onRequestClose }: SidebarProps) {
       {!isMobile && (
         <div
           data-testid="sidebar-settings-dock"
-          className={`sidebar-settings-dock absolute bottom-0 left-0 right-0 border-t border-[var(--color-border)] p-3 ${expanded ? '' : 'flex justify-center'}`}
+          className={`sidebar-settings-dock absolute bottom-0 left-0 right-0 border-t border-[var(--color-border)] p-3 ${expanded ? '' : 'flex flex-col items-center gap-2'}`}
         >
+          <UserInfoPanel collapsed={!expanded} />
           <NavItem
             active={activeTabId === SETTINGS_TAB_ID}
             collapsed={!expanded}

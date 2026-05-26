@@ -4,6 +4,7 @@ export type User = {
   name: string
   email: string
   department: string
+  avatar_url: string
   role: 'user' | 'admin'
   quota_plan_id: string | null
   status: 'active' | 'suspended'

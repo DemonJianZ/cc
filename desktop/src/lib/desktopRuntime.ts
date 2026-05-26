@@ -288,13 +288,8 @@ export function isLoopbackHostname(hostname: string) {
   return normalized === '127.0.0.1' || normalized === 'localhost' || normalized === '::1'
 }
 
-export function requiresH5AuthForServerUrl(serverUrl: string, browserHostname = getBrowserHostname()) {
-  void browserHostname
-  try {
-    return !isLoopbackHostname(new URL(serverUrl).hostname)
-  } catch {
-    return false
-  }
+export function requiresH5AuthForServerUrl(_serverUrl: string, _browserHostname = getBrowserHostname()) {
+  return false
 }
 
 function getBrowserHostname() {

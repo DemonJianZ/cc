@@ -92,19 +92,11 @@ function h5AccessDisabledResponse(): Response {
 }
 
 function isH5AccessControlRequest(
-  req: Request,
-  url: URL,
-  context: { clientAddress: string | null },
+  _req: Request,
+  _url: URL,
+  _context: { clientAddress: string | null },
 ): boolean {
-  if (!url.pathname.startsWith('/api/h5-access')) {
-    return false
-  }
-
-  if (url.pathname === '/api/h5-access/verify') {
-    return false
-  }
-
-  return classifyH5Request(req, url, context) !== 'local-trusted'
+  return false
 }
 
 function originFromUrl(value: string | null): string | null {

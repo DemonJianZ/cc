@@ -155,7 +155,7 @@ HR 在飞书侧撤销账号后，Gateway 在下次验证 JWT 时主动校验飞�
 
 本地 cc-haha 进程不持有长效 API Key。流程：
 1. App 向 Gateway 请求 **TTL=1 小时的临时凭证**
-2. Gateway 从密钥保险库取出 API Key，加密传回 App 内存
+2. Gateway 从密钥保险库取出 API Key，经 **TLS 传输 + AES-256-GCM 信封加密**传回 App 内存（双重保护）
 3. Task 完成后内存清除，不落磁盘
 
 ---

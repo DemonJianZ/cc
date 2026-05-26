@@ -51,6 +51,18 @@ export const gatewayAuthApi = {
   logout(accessToken: string): Promise<{ ok: boolean }> {
     return gatewayRequest('POST', '/auth/logout', accessToken)
   },
+
+  /** Fetch the current user's profile from the gateway. */
+  getMe(accessToken: string): Promise<{
+    id: string
+    name: string
+    email: string
+    department: string
+    avatarUrl: string
+    role: 'user' | 'admin'
+  }> {
+    return gatewayRequest('GET', '/api/me', accessToken)
+  },
 }
 
 export function getGatewayUrl(): string {

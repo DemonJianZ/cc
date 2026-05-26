@@ -2,10 +2,44 @@ import { create } from 'zustand'
 import { gatewayAuthApi, GatewayError } from '../api/gatewayAuth'
 import { setAuthToken } from '../api/client'
 
+/** Decode JWT payload without verifying signature (safe for display purposes). */
+function decodeJwtPayload(token: string): Record<string, unknown> | null {
+  try {
+    const part = token.split('.')[1]
+    if (!part) return null
+    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/'))
+    return JSON.parse(json) as Record<string, unknown>
+  } catch {
+    return null
+  }
+}
+
+function userInfoFromToken(token: string): UserInfo | null {
+  const payload = decodeJwtPayload(token)
+  if (!payload || typeof payload.sub !== 'string') return null
+  return {
+    id: payload.sub,
+    name: typeof payload.name === 'string' ? payload.name : '',
+    email: '',
+    department: typeof payload.dept === 'string' ? payload.dept : '',
+    avatarUrl: '',
+    role: payload.role === 'admin' ? 'admin' : 'user',
+  }
+}
+
 // Phase 1: localStorage. TODO(Phase 2): migrate to OS keychain via tauri-plugin-stronghold.
 const ACCESS_KEY = 'cc_haha_access_token'
 const REFRESH_KEY = 'cc_haha_refresh_token'
 const POLL_INTERVAL_MS = 1500
+
+export type UserInfo = {
+  id: string
+  name: string
+  email: string
+  department: string
+  avatarUrl: string
+  role: 'user' | 'admin'
+}
 
 type AuthState = {
   accessToken: string | null
@@ -13,6 +47,7 @@ type AuthState = {
   isLoading: boolean
   error: string | null
   pollState: string | null
+  userInfo: UserInfo | null
 
   /** Call on app start: restore tokens from storage and inject into API client. */
   initialize: () => void
@@ -46,12 +81,27 @@ export const useAuthStore = create<AuthState>((set, get) => {
     isLoading: false,
     error: null,
     pollState: null,
+    userInfo: null,
 
     initialize() {
       const token = localStorage.getItem(ACCESS_KEY)
       if (token) {
-        set({ accessToken: token, isAuthenticated: true })
+        // Decode JWT immediately for instant display — no network needed
+        const fromJwt = userInfoFromToken(token)
+        set({ accessToken: token, isAuthenticated: true, userInfo: fromJwt })
         setAuthToken(token)
+        // Enrich with email + avatar from gateway; on 401 try silent refresh first
+        const enrichFromGateway = (t: string) =>
+          gatewayAuthApi.getMe(t).then((info) => set({ userInfo: info }))
+        enrichFromGateway(token).catch((err) => {
+          if (err instanceof GatewayError && err.status === 401) {
+            // Token may have expired — attempt silent refresh then retry
+            get().silentRefresh().then((refreshed) => {
+              const newToken = localStorage.getItem(ACCESS_KEY)
+              if (refreshed && newToken) enrichFromGateway(newToken).catch(() => {/* ignore */})
+            }).catch(() => {/* ignore */})
+          }
+        })
       }
     },
 
@@ -59,14 +109,19 @@ export const useAuthStore = create<AuthState>((set, get) => {
       localStorage.setItem(ACCESS_KEY, accessToken)
       localStorage.setItem(REFRESH_KEY, refreshToken)
       setAuthToken(accessToken)
-      set({ accessToken, isAuthenticated: true, error: null })
+      // Decode JWT immediately, then enrich with gateway data
+      const fromJwt = userInfoFromToken(accessToken)
+      set({ accessToken, isAuthenticated: true, error: null, userInfo: fromJwt })
+      gatewayAuthApi.getMe(accessToken).then((info) => {
+        set({ userInfo: info })
+      }).catch(() => {/* ignore */})
     },
 
     clearTokens() {
       localStorage.removeItem(ACCESS_KEY)
       localStorage.removeItem(REFRESH_KEY)
       setAuthToken(null)
-      set({ accessToken: null, isAuthenticated: false })
+      set({ accessToken: null, isAuthenticated: false, userInfo: null })
     },
 
     startPolling(pollStateKey) {
